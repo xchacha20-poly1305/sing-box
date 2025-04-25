@@ -12,7 +12,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var flagGenerateTLSKeyPairMonths int
+var (
+	flagGenerateTLSKeyPairMonths    int
+	flagGenerateTLSKeyPairAlgorithm string
+)
 
 var commandGenerateTLSKeyPair = &cobra.Command{
 	Use:   "tls-keypair <server_name>",
@@ -28,13 +31,15 @@ var commandGenerateTLSKeyPair = &cobra.Command{
 
 func init() {
 	commandGenerateTLSKeyPair.Flags().IntVarP(&flagGenerateTLSKeyPairMonths, "months", "m", 1, "Valid months")
+	commandGenerateTLSKeyPair.Flags().StringVarP(&flagGenerateTLSKeyPairAlgorithm, "algorithm", "a", "p384", "Key algorithm (p384, p256, p521, rsa3072, rsa4096, rsa2048, mldsa87, mldsa65, mldsa44)")
 	commandGenerate.AddCommand(commandGenerateTLSKeyPair)
 
 	commandGenerate.AddCommand(commandGeneratePemHash)
 }
 
 func generateTLSKeyPair(serverName string) error {
-	privateKeyPem, publicKeyPem, err := tls.GenerateCertificate(nil, nil, time.Now, serverName, time.Now().AddDate(0, flagGenerateTLSKeyPairMonths, 0))
+	expire := time.Now().AddDate(0, flagGenerateTLSKeyPairMonths, 0)
+	privateKeyPem, publicKeyPem, err := tls.GenerateCertificateWithAlgorithm(nil, nil, time.Now, serverName, expire, flagGenerateTLSKeyPairAlgorithm)
 	if err != nil {
 		return err
 	}
