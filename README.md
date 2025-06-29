@@ -98,6 +98,10 @@ For extended features
 
 - Providers: [中文](https://ref1nd.github.io/sing-box-docs/zh-Hans/docs/configuration/provider/), [English](https://ref1nd.github.io/sing-box-docs/en/docs/configuration/provider/)
 
+## URLTest
+
+Can use http3 (URL scheme: `quic` `http3` `h3`).
+
 ## License
 
 ```
