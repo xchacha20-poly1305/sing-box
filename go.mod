@@ -55,7 +55,7 @@ require (
 	github.com/sagernet/sing-tailscale v0.0.0-20261231022127-4f42be399a89
 	github.com/sagernet/sing-tun v0.9.7-0.20261231030758-d68d7f3ac45d
 	github.com/sagernet/sing-usbip v0.0.0-20261221003954-546702904739
-	github.com/sagernet/sing-vmess v0.2.9-0.20261223024356-cfd88b812f47
+	github.com/sagernet/sing-vmess v0.2.9-0.20261231084427-f98f835d0ad6
 	github.com/sagernet/sing-wireguard v0.0.0-20261230081613-60c18057d1a0
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1
 	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854
@@ -186,8 +186,10 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1 // indirect
 	gopkg.in/yaml.v3 v3.0.1
-	lukechampine.com/blake3 v1.3.0 // indirect
+	lukechampine.com/blake3 v1.4.1 // indirect
 	zombiezen.com/go/capnproto2 v2.18.2+incompatible // indirect
 )
 
 tool github.com/sagernet/sing-ffi/cmd/sing-ffi
+
+replace github.com/sagernet/sing-vmess => github.com/xchacha20-poly1305/sing-vmess v0.2.9-0.20261231084427-f98f835d0ad6
