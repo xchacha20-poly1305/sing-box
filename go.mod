@@ -58,7 +58,7 @@ require (
 	github.com/sagernet/sing-sstp v0.0.0-20261217042009-7984c15784a9
 	github.com/sagernet/sing-tun v0.9.7-0.20261217104837-1f4fbb5fdec8
 	github.com/sagernet/sing-usbip v0.0.0-20261215065319-9b98aa2e5327
-	github.com/sagernet/sing-vmess v0.2.9-0.20261215040148-b26a184b5b73
+	github.com/sagernet/sing-vmess v0.2.9-0.20261217061014-4690730c5b3e
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1
 	github.com/sagernet/tailscale v1.106.3-sing-box-1.15-mod.1
 	github.com/sagernet/wireguard-go v0.0.8-0.20261213132850-1f513125c8ed
@@ -208,7 +208,7 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1 // indirect
-	lukechampine.com/blake3 v1.3.0 // indirect
+	lukechampine.com/blake3 v1.4.1 // indirect
 	zombiezen.com/go/capnproto2 v2.18.2+incompatible // indirect
 )
 
@@ -219,3 +219,5 @@ replace github.com/sagernet/sing => github.com/reF1nd/sing v0.9.7-0.202612181016
 replace github.com/sagernet/tailscale => github.com/reF1nd/tailscale v1.106.3-sing-box-1.15-mod.1.0.20261204143253-d8e0fd9281c1
 
 replace github.com/sagernet/wireguard-go => github.com/reF1nd/wireguard-go v0.0.8-0.20261218101756-2bac026ba84a
+
+replace github.com/sagernet/sing-vmess => github.com/xchacha20-poly1305/sing-vmess v0.2.9-0.20261217061014-4690730c5b3e
