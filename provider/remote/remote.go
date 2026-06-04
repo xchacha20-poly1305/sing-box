@@ -34,6 +34,8 @@ import (
 	F "github.com/sagernet/sing/common/format"
 	"github.com/sagernet/sing/service"
 	"github.com/sagernet/sing/service/filemanager"
+
+	"filippo.io/age"
 )
 
 func RegisterProvider(registry *provider.Registry) {
@@ -84,6 +86,7 @@ type ProviderRemote struct {
 	path              string
 	initialPath       string
 	userAgent         string
+	ageIdentities     []age.Identity
 	updateInterval    time.Duration
 	exclude           *regexp.Regexp
 	include           *regexp.Regexp
@@ -156,6 +159,17 @@ func NewProviderRemote(ctx context.Context, router adapter.Router, logFactory lo
 	} else {
 		userAgent = options.UserAgent
 	}
+	var (
+		ageIdentities []age.Identity
+		err           error
+	)
+	if len(options.AgeIdentity) > 0 {
+		fullText := strings.Join(options.AgeIdentity, "\n") + "\n"
+		ageIdentities, err = age.ParseIdentities(strings.NewReader(fullText))
+		if err != nil {
+			return nil, E.Cause(err, "parse age identities")
+		}
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	outbound := service.FromContext[adapter.OutboundManager](ctx)
 	logger := logFactory.NewLogger(F.ToString("provider/remote", "[", tag, "]"))
@@ -176,6 +190,7 @@ func NewProviderRemote(ctx context.Context, router adapter.Router, logFactory lo
 		path:              path,
 		initialPath:       initialPath,
 		userAgent:         userAgent,
+		ageIdentities:     ageIdentities,
 		updateInterval:    updateInterval,
 		exclude:           (*regexp.Regexp)(options.Exclude),
 		include:           (*regexp.Regexp)(options.Include),
@@ -458,7 +473,15 @@ func (s *ProviderRemote) fetch(ctx context.Context, isStart bool) error {
 	if resp.ContentLength > maxBytes {
 		return E.New("provider response too large: ", resp.ContentLength, " bytes")
 	}
-	contentRaw, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	var reader io.Reader = io.LimitReader(resp.Body, maxBytes+1)
+	if len(s.ageIdentities) > 0 {
+		reader, err = age.Decrypt(reader, s.ageIdentities...)
+		if err != nil {
+			return E.Cause(err, "decrypt age")
+		}
+		reader = io.LimitReader(reader, maxBytes+1)
+	}
+	contentRaw, err := io.ReadAll(reader)
 	if err != nil {
 		return redactURLError(err)
 	}
