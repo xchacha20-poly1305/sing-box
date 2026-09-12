@@ -411,28 +411,23 @@ proxies:
 
 	expected := []struct {
 		tag   string
-		value *string
+		value string
 	}{
-		{tag: "with-metadata", value: new("mihomo")},
-		{tag: "with-empty", value: new("")},
-		{tag: "with-null", value: nil},
-		{tag: "without-metadata", value: nil},
-		{tag: "merged-inherited", value: new("inherited")},
-		{tag: "merged-override-empty", value: new("")},
-		{tag: "with-numeric-scalar", value: new("123")},
-		{tag: "with-seq-non-scalar", value: nil},
-		{tag: "with-map-non-scalar", value: nil},
+		{tag: "with-metadata", value: "mihomo"},
+		{tag: "with-empty", value: ""},
+		{tag: "with-null", value: ""},
+		{tag: "without-metadata", value: ""},
+		{tag: "merged-inherited", value: "inherited"},
+		{tag: "merged-override-empty", value: ""},
+		{tag: "with-numeric-scalar", value: "123"},
+		{tag: "with-seq-non-scalar", value: ""},
+		{tag: "with-map-non-scalar", value: ""},
 	}
 	for i, tc := range expected {
 		require.Equal(t, tc.tag, outbounds[i].Tag)
 		opts, ok := outbounds[i].Options.(*option.AnyTLSOutboundOptions)
 		require.True(t, ok)
-		if tc.value == nil {
-			require.Nil(t, opts.ClientMetadata)
-		} else {
-			require.NotNil(t, opts.ClientMetadata)
-			require.Equal(t, *tc.value, *opts.ClientMetadata)
-		}
+		require.Equal(t, tc.value, opts.ClientMetadata)
 	}
 	require.Equal(t, "sibling-trojan", outbounds[9].Tag)
 	require.Equal(t, C.TypeTrojan, outbounds[9].Type)
@@ -474,32 +469,32 @@ proxies:
 		name             string
 		content          string
 		override         *option.OverrideAnyTLSOptions
-		wantMetadata     *string
+		wantMetadata     string
 		wantDisableReuse bool
 		checkDurations   bool
 	}{
 		{
 			name:         "unset metadata and nil override",
 			content:      subWithoutMetadata,
-			wantMetadata: nil,
+			wantMetadata: "",
 		},
 		{
 			name:             "clash metadata preserved without override",
 			content:          subWithMetadata,
-			wantMetadata:     new("mihomo"),
+			wantMetadata:     "mihomo",
 			wantDisableReuse: true,
 			checkDurations:   true,
 		},
 		{
 			name:         "clash explicit empty metadata preserved without override",
 			content:      subWithEmpty,
-			wantMetadata: new(""),
+			wantMetadata: "",
 		},
 		{
 			name:             "override replaces clash metadata",
 			content:          subWithMetadata,
 			override:         &option.OverrideAnyTLSOptions{ClientMetadata: new("custom")},
-			wantMetadata:     new("custom"),
+			wantMetadata:     "custom",
 			wantDisableReuse: true,
 			checkDurations:   true,
 		},
@@ -507,7 +502,7 @@ proxies:
 			name:             "override clears clash metadata to empty",
 			content:          subWithMetadata,
 			override:         &option.OverrideAnyTLSOptions{ClientMetadata: new("")},
-			wantMetadata:     new(""),
+			wantMetadata:     "",
 			wantDisableReuse: true,
 			checkDurations:   true,
 		},
@@ -515,13 +510,13 @@ proxies:
 			name:         "override sets metadata when clash omitted",
 			content:      subWithoutMetadata,
 			override:     &option.OverrideAnyTLSOptions{ClientMetadata: new("custom")},
-			wantMetadata: new("custom"),
+			wantMetadata: "custom",
 		},
 		{
 			name:             "disable_reuse override keeps clash metadata",
 			content:          subWithMetadata,
 			override:         &option.OverrideAnyTLSOptions{DisableReuse: new(false)},
-			wantMetadata:     new("mihomo"),
+			wantMetadata:     "mihomo",
 			wantDisableReuse: false,
 			checkDurations:   true,
 		},
@@ -539,12 +534,7 @@ proxies:
 			require.True(t, ok)
 			require.Equal(t, "secret", opts.Password)
 			require.Equal(t, tc.wantDisableReuse, opts.DisableReuse)
-			if tc.wantMetadata == nil {
-				require.Nil(t, opts.ClientMetadata)
-			} else {
-				require.NotNil(t, opts.ClientMetadata)
-				require.Equal(t, *tc.wantMetadata, *opts.ClientMetadata)
-			}
+			require.Equal(t, tc.wantMetadata, opts.ClientMetadata)
 			if tc.checkDurations {
 				require.Equal(t, 60*time.Second, opts.IdleSessionCheckInterval.Build())
 				require.Equal(t, 120*time.Second, opts.IdleSessionTimeout.Build())

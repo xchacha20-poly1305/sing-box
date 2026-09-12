@@ -636,7 +636,7 @@ func (a *AnyTLSOption) Build() any {
 		IdleSessionCheckInterval:    clashDuration(int64(a.IdleSessionCheckInterval), time.Second),
 		IdleSessionTimeout:          clashDuration(int64(a.IdleSessionTimeout), time.Second),
 		MinIdleSession:              a.MinIdleSession,
-		ClientMetadata:              a.ClientMetadata.Value,
+		ClientMetadata:              common.PtrValueOrDefault(a.ClientMetadata.Value),
 		DisableReuse:                a.DisableReuse,
 	}
 }
