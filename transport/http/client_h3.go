@@ -19,10 +19,18 @@ import (
 	"github.com/sagernet/sing-box/common/httpclient"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-quic"
+	"github.com/sagernet/sing/common/bufio"
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	aTLS "github.com/sagernet/sing/common/tls"
+)
+
+const (
+	// SETTINGS_H3_DATAGRAM from draft-ietf-masque-h3-datagram-00. Cloudflare WARP still sends it.
+	warpDatagramDraftSetting = 0x276
+	// Cloudflare WARP answers with PROTOCOL_VIOLATION unless the source connection ID is 20 bytes.
+	warpConnectionIDLength = 20
 )
 
 func init() {
@@ -40,6 +48,7 @@ type http3ClientImpl struct {
 	congestionControl option.H3CongestionControl
 	transport         *http3.Transport
 	closeIdle         *atomic.Bool
+	warp              bool
 	access            sync.Mutex
 	conn              *http3Conn
 	dial              *dialOffer
@@ -60,6 +69,9 @@ func newHTTP3Client(options ClientOptions, authorization string, closeIdle *atom
 	}
 	quicConfig := qtls.ConfigWithGSO(httpclient.NewQUICConfig(options.HTTP3Options), dialer)
 	quicConfig.EnableDatagrams = true
+	if handshakeTimeout := options.TLSConfig.HandshakeTimeout(); handshakeTimeout > 0 {
+		quicConfig.HandshakeIdleTimeout = handshakeTimeout
+	}
 	headers := options.Headers.Clone()
 	authority := options.Server.String()
 	if options.Authority != "" {
@@ -71,6 +83,10 @@ func newHTTP3Client(options ClientOptions, authorization string, closeIdle *atom
 		}
 		headers.Del("Host")
 	}
+	transport := &http3.Transport{EnableDatagrams: true, DisableCompression: true}
+	if options.Warp {
+		transport.AdditionalSettings = map[uint64]uint64{warpDatagramDraftSetting: 1}
+	}
 	return &http3ClientImpl{
 		dialer:            dialer,
 		tlsConfig:         options.TLSConfig,
@@ -80,7 +96,8 @@ func newHTTP3Client(options ClientOptions, authorization string, closeIdle *atom
 		authorization:     authorization,
 		quicConfig:        quicConfig,
 		congestionControl: options.H3CongestionControl,
-		transport:         &http3.Transport{EnableDatagrams: true, DisableCompression: true},
+		transport:         transport,
+		warp:              options.Warp,
 		closeIdle:         closeIdle,
 	}, nil
 }
@@ -117,7 +134,7 @@ func (c *http3ClientImpl) dialConn(ctx context.Context, offer *dialOffer) (*http
 	var quicConn *quic.Conn
 	rawConn, err := c.dialer.DialContext(adapter.ContextForMultiplexSession(ctx), N.NetworkUDP, c.server)
 	if err == nil {
-		quicConn, err = qtls.DialEarly(ctx, rawConn, c.tlsConfig, c.quicConfig, nil)
+		quicConn, err = c.dialQUIC(ctx, rawConn)
 		if err != nil {
 			rawConn.Close()
 		} else {
@@ -150,6 +167,30 @@ func (c *http3ClientImpl) dialConn(ctx context.Context, offer *dialOffer) (*http
 	return c.conn, nil
 }
 
+func (c *http3ClientImpl) dialQUIC(ctx context.Context, rawConn net.Conn) (*quic.Conn, error) {
+	if !c.warp {
+		return qtls.DialEarly(ctx, rawConn, c.tlsConfig, c.quicConfig, nil)
+	}
+	// quic.DialEarlyConn offers no way to choose the connection ID length, so a single-use
+	// Transport is built over rawConn, adapted to a PacketConn to keep its wrappers in the path.
+	tlsConfig, err := c.tlsConfig.STDConfig()
+	if err != nil {
+		return nil, err
+	}
+	remoteAddr := M.SocksaddrFromNet(rawConn.RemoteAddr())
+	transport := &quic.Transport{
+		Conn:               bufio.NewUnbindPacketConnWithAddr(rawConn, remoteAddr),
+		ConnectionIDLength: warpConnectionIDLength,
+	}
+	transport.SetSingleUse(true)
+	quicConn, err := transport.DialEarly(ctx, remoteAddr.UDPAddr(), tlsConfig, c.quicConfig)
+	if err != nil {
+		_ = transport.Close()
+		return nil, qtls.WrapError(err)
+	}
+	return quicConn, nil
+}
+
 func (c *http3ClientImpl) release(conn *http3Conn, keepSession bool) {
 	c.access.Lock()
 	defer c.access.Unlock()
@@ -171,7 +212,8 @@ func (c *http3ClientImpl) openRequestStream(ctx context.Context, extendedConnect
 		if extendedConnect {
 			select {
 			case <-conn.ReceivedSettings():
-				if !conn.Settings().EnableExtendedConnect {
+				// WARP uses the draft CONNECT-IP protocol with older peers.
+				if !c.warp && !conn.Settings().EnableExtendedConnect {
 					err = errHTTP3ExtendedConnectUnsupported
 				}
 			case <-conn.Context().Done():
@@ -302,7 +344,7 @@ func (c *http3ClientImpl) OpenTunnel(ctx context.Context, request tunnelRequest)
 	datagramStream := &http3RequestDatagramStream{
 		stream:             stream,
 		datagramsEnabled:   conn.Settings().EnableDatagrams,
-		bypassIPCongestion: c.congestionControl == option.H3CongestionNone && request.protocol == "connect-ip",
+		bypassIPCongestion: c.congestionControl == option.H3CongestionNone && (request.protocol == "connect-ip" || request.warp),
 		onClose:            sync.OnceFunc(func() { c.release(conn, keepSession) }),
 	}
 	if request.fastOpen {
