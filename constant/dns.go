@@ -31,6 +31,7 @@ const (
 	DNSTypeIKEv2       = "ikev2"
 	DNSTypeSSTP        = "sstp"
 	DNSTypeOpenConnect = "openconnect"
+	DNSTypeEasyConnect = "easyconnect"
 	DNSTypeOpenVPN     = "openvpn"
 	DNSTypeGroup       = "group"
 )

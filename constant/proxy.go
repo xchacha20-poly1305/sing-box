@@ -33,6 +33,7 @@ const (
 	TypeSSTPClient         = "sstp-client"
 	TypeSSTPServer         = "sstp-server"
 	TypeOpenConnect        = "openconnect"
+	TypeEasyConnect        = "easyconnect"
 	TypeOpenVPNClient      = "openvpn-client"
 	TypeOpenVPNServer      = "openvpn-server"
 	TypeMASQUEClient       = "masque-client"
@@ -129,6 +130,8 @@ func ProxyDisplayName(proxyType string) string {
 		return VPNSSTP + " Server"
 	case TypeOpenConnect:
 		return VPNOpenConnect
+	case TypeEasyConnect:
+		return VPNEasyConnect
 	case TypeOpenVPNClient:
 		return VPNOpenVPN + " Client"
 	case TypeOpenVPNServer:
