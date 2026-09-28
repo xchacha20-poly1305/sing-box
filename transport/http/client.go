@@ -54,6 +54,7 @@ type ClientOptions struct {
 	Username               string
 	Password               string
 	Path                   string
+	UDPPath                string
 	Headers                http.Header
 	Version                int
 	DisableVersionFallback bool
@@ -87,6 +88,7 @@ type Client struct {
 	authorization                   string
 	host                            string
 	path                            string
+	udpTemplate                     *UDPTemplate
 	headers                         http.Header
 	version                         int
 	disableVersionFallback          bool
@@ -189,6 +191,11 @@ func NewClient(options ClientOptions) (*Client, error) {
 		udpFastOpen:            options.UDPFastOpen,
 		tunnelMode:             options.TunnelMode,
 	}
+	udpTemplate, err := ParseUDPTemplate(options.UDPPath)
+	if err != nil {
+		return nil, E.Cause(err, "parse UDP path")
+	}
+	client.udpTemplate = udpTemplate
 	if client.headers != nil {
 		client.host = client.headers.Get("Host")
 		client.headers.Del("Host")
@@ -531,9 +538,13 @@ func (c *deadlinePacketConn) Upstream() any {
 }
 
 func (c *Client) listenPacket(ctx context.Context, destination M.Socksaddr) (N.PacketConn, error) {
+	requestURL, err := c.udpTemplate.Expand(destination)
+	if err != nil {
+		return nil, E.Cause(err, "expand UDP path")
+	}
 	conn, stream, err := c.openTunnel(ctx, &ClientTunnelRequest{
 		protocol: connectUDPProtocol,
-		url:      connectUDPURL(destination),
+		url:      requestURL,
 		fastOpen: c.udpFastOpen,
 	})
 	if err != nil {

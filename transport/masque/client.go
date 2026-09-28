@@ -190,6 +190,10 @@ func NewClient(options ClientOptions) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	path, err = template.Expand(Scope{})
+	if err != nil {
+		return nil, E.Cause(err, "expand path")
+	}
 	switch options.AddressMode {
 	case "", AddressModeStatic, AddressModeRequest:
 	default:
@@ -245,7 +249,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 			}
 		}
 	}
-	request, err := transportHTTP.NewClientTunnelRequest(options.Protocol, template.Expand(), options.HTTP2ConnectMode)
+	request, err := transportHTTP.NewClientTunnelRequest(options.Protocol, path, options.HTTP2ConnectMode)
 	if err != nil {
 		return nil, err
 	}
