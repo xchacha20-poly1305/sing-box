@@ -20,7 +20,7 @@ func TestObservabilityAuthenticationAndRouting(t *testing.T) {
 		writer.WriteHeader(http.StatusNoContent)
 	})
 	handler := &webBridge{
-		observability: authenticateObservability("secret", http.StripPrefix("/observability/v1", target)),
+		observability: authenticateHTTP("secret", http.StripPrefix("/observability/v1", target)),
 	}
 
 	request := httptest.NewRequest(http.MethodGet, "/observability/v1/status", nil)
@@ -58,7 +58,9 @@ func TestObservabilityCoexistsWithWebSocketOriginPolicy(t *testing.T) {
 			AccessControlAllowOrigin: badoption.Listable[string]{"https://dashboard.example.com"},
 		},
 		nil,
-		authenticateObservability("secret", http.StripPrefix("/observability/v1", target)),
+		authenticateHTTP("secret", http.StripPrefix("/observability/v1", target)),
+		"",
+		nil,
 	)
 
 	// Observability prefix still enforces Bearer auth under full CORS+webBridge chain.
