@@ -8,8 +8,6 @@ import (
 	"sort"
 	"time"
 
-	"github.com/sagernet/sing-box/adapter"
-
 	commonEBPF "github.com/CHIZI-0618/sing-ebpf"
 )
 
@@ -58,13 +56,13 @@ func (i *Inbound) diagnosticsLocked() EBPFDiagnostics {
 	runtime := i.runtimeSnapshotLocked()
 	tcBackend := runtime.tcBackend()
 	diagnostics := EBPFDiagnostics{
-		Selections:      make(map[string]adapter.EBPFBackendSelection),
+		Selections:      make(map[string]EBPFBackendSelection),
 		InstanceID:      i.diagnosticsInstanceID,
-		SchemaVersion:   adapter.EBPFDiagnosticsSchemaVersion,
+		SchemaVersion:   EBPFDiagnosticsSchemaVersion,
 		ObservedAt:      time.Now(),
 		Tag:             i.Tag(),
-		Local:           adapter.EBPFPathDiagnostics{Enabled: i.dataPlanes.localEnabled()},
-		Shared:          adapter.EBPFPathDiagnostics{Enabled: i.dataPlanes.sharedEnabled()},
+		Local:           EBPFPathDiagnostics{Enabled: i.dataPlanes.localEnabled()},
+		Shared:          EBPFPathDiagnostics{Enabled: i.dataPlanes.sharedEnabled()},
 		FakeIPICMPReply: i.fakeIPICMPReply,
 	}
 	if i.dataPlanes.localEnabled() {
@@ -79,9 +77,9 @@ func (i *Inbound) diagnosticsLocked() EBPFDiagnostics {
 			diagnostics.SelfBypass.Attachment = selfBypass.AttachmentBackend
 			diagnostics.SelfBypass.Reclaim = selfBypass.ReclaimBackend
 			diagnostics.SelfBypass.FallbackReason = selfBypass.FallbackReason
-			diagnostics.SelfBypass.FallbackAttempts = make([]adapter.EBPFSelfBypassFallbackAttempt, 0, len(selfBypass.FallbackAttempts))
+			diagnostics.SelfBypass.FallbackAttempts = make([]EBPFSelfBypassFallbackAttempt, 0, len(selfBypass.FallbackAttempts))
 			for _, attempt := range selfBypass.FallbackAttempts {
-				diagnostics.SelfBypass.FallbackAttempts = append(diagnostics.SelfBypass.FallbackAttempts, adapter.EBPFSelfBypassFallbackAttempt{
+				diagnostics.SelfBypass.FallbackAttempts = append(diagnostics.SelfBypass.FallbackAttempts, EBPFSelfBypassFallbackAttempt{
 					Candidate: attempt.Candidate,
 					Stage:     attempt.Stage,
 					Reason:    attempt.Reason,
@@ -335,7 +333,7 @@ func (i *Inbound) diagnosticsLocked() EBPFDiagnostics {
 		var sampleError error
 		if scheduler := i.cgroupRecovery(); scheduler != nil {
 			state := scheduler.Diagnostics()
-			diagnostics.Recovery.CgroupReclaim = &adapter.EBPFCgroupReclaimDiagnostics{
+			diagnostics.Recovery.CgroupReclaim = &EBPFCgroupReclaimDiagnostics{
 				Scans: state.ReleasedSocketScans, ScannedEntries: state.ReleasedSocketEntriesScanned,
 				CandidateDuplicates: state.ReleasedSocketDuplicates, ReclaimedSockets: state.ReleasedSocketsReclaimed,
 				SkippedScans: state.ReleasedSocketScanSkips, LastSkipReason: state.ReleasedSocketSkipReason,
@@ -453,7 +451,7 @@ func (i *Inbound) diagnosticsLocked() EBPFDiagnostics {
 
 func appendAttachmentDiagnostics(target []EBPFAttachmentDiagnostics, attachments []commonEBPF.AttachmentInfo) []EBPFAttachmentDiagnostics {
 	for _, attachment := range attachments {
-		selections := make(map[string]adapter.EBPFBackendSelection, len(attachment.Selections))
+		selections := make(map[string]EBPFBackendSelection, len(attachment.Selections))
 		appendBackendSelections(selections, "", attachment.Selections)
 		target = append(target, EBPFAttachmentDiagnostics{
 			Selections:     selections,
@@ -469,13 +467,13 @@ func appendAttachmentDiagnostics(target []EBPFAttachmentDiagnostics, attachments
 	return target
 }
 
-func appendBackendSelections(target map[string]adapter.EBPFBackendSelection, prefix string, states commonEBPF.BackendSelections) {
+func appendBackendSelections(target map[string]EBPFBackendSelection, prefix string, states commonEBPF.BackendSelections) {
 	for name, state := range states {
-		attempts := make([]adapter.EBPFSelfBypassFallbackAttempt, len(state.FallbackAttempts))
+		attempts := make([]EBPFSelfBypassFallbackAttempt, len(state.FallbackAttempts))
 		for n, attempt := range state.FallbackAttempts {
-			attempts[n] = adapter.EBPFSelfBypassFallbackAttempt(attempt)
+			attempts[n] = EBPFSelfBypassFallbackAttempt(attempt)
 		}
-		target[prefix+name] = adapter.EBPFBackendSelection{
+		target[prefix+name] = EBPFBackendSelection{
 			Requested: state.Requested, Probed: state.Probed, Verified: state.Verified,
 			Selected: state.Selected, Stage: state.Stage, FallbackReason: state.FallbackReason,
 			FallbackAttempts: attempts,
@@ -499,7 +497,7 @@ func (i *Inbound) recordCounterSample(d *EBPFDiagnostics, source string, owner a
 		identity = counterSourceIdentity{owner: owner, instanceID: rand.Text()}
 		i.diagnosticsCounterSources[source] = identity
 	}
-	sample := adapter.EBPFCounterSample{InstanceID: identity.instanceID, Source: source, Available: err == nil, ObservedAt: time.Now()}
+	sample := EBPFCounterSample{InstanceID: identity.instanceID, Source: source, Available: err == nil, ObservedAt: time.Now()}
 	if err != nil {
 		sample.Error = err.Error()
 	}

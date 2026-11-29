@@ -132,16 +132,6 @@ type inboundDiagnostics struct {
 	tcAssignmentSweepPartialAt    atomic.Int64
 	cgroupRecoveryQueueOverflows  atomic.Uint64
 	cgroupRecoveryQueueOverflowAt atomic.Int64
-	// diagnosticsAPICache is request-driven only. API polling can be frequent,
-	// so native per-CPU counter reads are coalesced for a short window.
-	diagnosticsAPIAccess sync.Mutex
-	diagnosticsAPIAt     time.Time
-	diagnosticsAPIValue  adapter.EBPFRuntimeDiagnostics
-	// kernelRuntimeAPICache protects expensive global program/map enumeration.
-	kernelRuntimeAPIOnce  sync.Once
-	kernelRuntimeAPIGate  chan struct{}
-	kernelRuntimeAPIAt    time.Time
-	kernelRuntimeAPIValue adapter.EBPFKernelRuntimeDiagnostics
 }
 
 type Inbound struct {
