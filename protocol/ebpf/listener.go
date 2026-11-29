@@ -224,10 +224,10 @@ func (s *internalListenerSet) selectedPort() uint16 {
 	return s.port
 }
 
-func (s *internalListenerSet) udpReadDiagnostics(prefix string) []adapter.EBPFUDPReceiveDiagnostics {
+func (s *internalListenerSet) udpReadDiagnostics(prefix string) []EBPFUDPReceiveDiagnostics {
 	s.access.RLock()
 	defer s.access.RUnlock()
-	result := make([]adapter.EBPFUDPReceiveDiagnostics, 0, 2)
+	result := make([]EBPFUDPReceiveDiagnostics, 0, 2)
 	appendListener := func(family string, current *listener.Listener) {
 		if current == nil {
 			return
@@ -236,7 +236,7 @@ func (s *internalListenerSet) udpReadDiagnostics(prefix string) []adapter.EBPFUD
 		if !loaded {
 			return
 		}
-		result = append(result, adapter.EBPFUDPReceiveDiagnostics{
+		result = append(result, EBPFUDPReceiveDiagnostics{
 			Listener:         prefix + "/" + family,
 			GROEnabled:       diagnostics.GROEnabled,
 			BatchSize:        diagnostics.BatchSize,

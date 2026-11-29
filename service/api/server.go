@@ -15,7 +15,6 @@ import (
 	"github.com/sagernet/sing-box/common/tls"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/daemon"
-	"github.com/sagernet/sing-box/experimental/observability"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/common"
@@ -28,8 +27,6 @@ import (
 	reflectionpb "google.golang.org/grpc/reflection/grpc_reflection_v1"
 	reflectionalphapb "google.golang.org/grpc/reflection/grpc_reflection_v1alpha"
 )
-
-const observabilityRoutePrefix = "/observability/v1"
 
 func RegisterService(registry *boxService.Registry) {
 	boxService.Register[option.APIServiceOptions](registry, C.TypeAPI, NewService)
@@ -65,7 +62,6 @@ func NewService(ctx context.Context, logger log.ContextLogger, tag string, optio
 		}
 		for _, subtree := range []string{
 			strings.TrimSuffix(dashboardRoutePrefix, "/"),
-			observabilityRoutePrefix,
 			"/" + daemon.StartedService_ServiceDesc.ServiceName,
 			"/" + healthpb.Health_ServiceDesc.ServiceName,
 			"/" + reflectionpb.ServerReflection_ServiceDesc.ServiceName,
@@ -106,10 +102,6 @@ func (s *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 		grpcServer.Stop()
 		return nil
 	})
-	var observabilityHandler http.Handler
-	if observabilityService := service.FromContext[observability.Service](ctx); observabilityService != nil {
-		observabilityHandler = authenticateHTTP(s.options.Secret, http.StripPrefix(observabilityRoutePrefix, observabilityService.Handler()))
-	}
 	if s.dashboard != nil {
 		err := s.dashboard.start(ctx)
 		if err != nil {
@@ -118,7 +110,7 @@ func (s *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 		scope.Add(s.dashboard.close)
 	}
 	httpServer := &http.Server{
-		Handler: newHTTPHandler(s.logger, grpcServer, s.options, s.dashboard, observabilityHandler, s.dohPath, s.doh),
+		Handler: newHTTPHandler(s.logger, grpcServer, s.options, s.dashboard, s.dohPath, s.doh),
 		BaseContext: func(net.Listener) context.Context {
 			return ctx
 		},

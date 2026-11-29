@@ -11,7 +11,6 @@ import (
 	"time"
 
 	ebpfRuntime "github.com/CHIZI-0618/sing-ebpf/runtime"
-	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/udpgso"
 	"github.com/sagernet/sing-box/common/udpio"
 	"github.com/sagernet/sing/common/bufio"
@@ -94,10 +93,10 @@ func (p *udpReplySocketPool) get(
 	return lease.Value(), lease.Release, nil
 }
 
-func (p *udpReplySocketPool) snapshot() adapter.EBPFUDPReplySocketDiagnostics {
+func (p *udpReplySocketPool) snapshot() EBPFUDPReplySocketDiagnostics {
 	p.initialize()
 	snapshot := p.pool.Snapshot()
-	return adapter.EBPFUDPReplySocketDiagnostics{
+	return EBPFUDPReplySocketDiagnostics{
 		Count:            snapshot.Count,
 		Peak:             snapshot.Peak,
 		Evicted:          snapshot.Evicted,
