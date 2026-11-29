@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/option"
 
 	commonEBPF "github.com/CHIZI-0618/sing-ebpf"
@@ -57,22 +56,6 @@ func TestCounterSampleValidityAndInstanceIdentity(t *testing.T) {
 	other := (&Inbound{}).Diagnostics()
 	if failed.InstanceID == "" || failed.InstanceID != valid.InstanceID || failed.InstanceID == other.InstanceID {
 		t.Fatal("diagnostics must identify the lifetime of an inbound")
-	}
-	api := diagnosticsForAPI(failed)
-	if api.InstanceID != failed.InstanceID || api.CounterSamples[0].Available || api.CounterSamples[0].Error == "" {
-		t.Fatalf("API lost sample validity: %+v", api)
-	}
-}
-
-func TestKernelRuntimeCancellationWhileAnotherRequestRuns(t *testing.T) {
-	i := &Inbound{}
-	i.kernelRuntimeAPIOnce.Do(func() { i.kernelRuntimeAPIGate = make(chan struct{}, 1) })
-	i.kernelRuntimeAPIGate <- struct{}{}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	result := i.EBPFKernelRuntime(ctx)
-	if result.MapOccupancy.Status != "unknown" || result.MapOccupancy.Error != context.Canceled.Error() || !i.kernelRuntimeAPIAt.IsZero() {
-		t.Fatalf("cancelled request was cached or reported healthy: %+v", result)
 	}
 }
 
@@ -139,8 +122,8 @@ func (l *captureLogger) PanicContext(context.Context, ...any) {}
 func TestDiagnosticsReportsWaitingForInterfaceWhenNothingIsAttachedYet(t *testing.T) {
 	inbound := &Inbound{dataPlanes: newDataPlanePlan(true, localDataPlaneSocketAssign, false, "")}
 	diagnostics := inbound.Diagnostics()
-	if diagnostics.SchemaVersion != adapter.EBPFDiagnosticsSchemaVersion || diagnostics.ObservedAt.IsZero() {
-		t.Fatalf("diagnostics metadata = version %d at %v, want schema version %d and timestamp", diagnostics.SchemaVersion, diagnostics.ObservedAt, adapter.EBPFDiagnosticsSchemaVersion)
+	if diagnostics.SchemaVersion != EBPFDiagnosticsSchemaVersion || diagnostics.ObservedAt.IsZero() {
+		t.Fatalf("diagnostics metadata = version %d at %v, want schema version %d and timestamp", diagnostics.SchemaVersion, diagnostics.ObservedAt, EBPFDiagnosticsSchemaVersion)
 	}
 	if diagnostics.State != EBPFDiagnosticsStateWaitingForInterface {
 		t.Fatalf("state = %s, want %s", diagnostics.State, EBPFDiagnosticsStateWaitingForInterface)
@@ -150,166 +133,19 @@ func TestDiagnosticsReportsWaitingForInterfaceWhenNothingIsAttachedYet(t *testin
 	}
 }
 
-func TestEBPFDiagnosticsUsesShortRequestDrivenCache(t *testing.T) {
-	inbound := &Inbound{dataPlanes: newDataPlanePlan(true, localDataPlaneSocketAssign, false, "")}
-	first := inbound.EBPFDiagnostics()
-	second := inbound.EBPFDiagnostics()
-	if !first.ObservedAt.Equal(second.ObservedAt) {
-		t.Fatalf("cache miss inside TTL: first=%v second=%v", first.ObservedAt, second.ObservedAt)
-	}
-	firstRuntime := inbound.EBPFKernelRuntime(context.Background())
-	secondRuntime := inbound.EBPFKernelRuntime(context.Background())
-	if !firstRuntime.ObservedAt.Equal(secondRuntime.ObservedAt) {
-		t.Fatalf("kernel runtime cache miss inside TTL: first=%v second=%v", firstRuntime.ObservedAt, secondRuntime.ObservedAt)
-	}
-}
-
-func TestEBPFDiagnosticsIncludesEffectiveCgroupPaths(t *testing.T) {
-	diagnostics := diagnosticsForAPI(EBPFDiagnostics{
-
-		Local: adapter.EBPFPathDiagnostics{
-			CgroupAttachMode: "legacy_exclusive",
-		},
-		UDP: adapter.EBPFUDPStatus{
-			CleanupMode:          "lru_fallback",
-			UserspaceCleanupMode: "deadline",
-			StorageMode:          "socket_storage",
-			TimeMode:             "coarse",
-		},
-	})
-	if diagnostics.Local.CgroupAttachMode != "legacy_exclusive" ||
-		diagnostics.UDP.CleanupMode != "lru_fallback" ||
-		diagnostics.UDP.UserspaceCleanupMode != "deadline" ||
-		diagnostics.UDP.StorageMode != "socket_storage" ||
-		diagnostics.UDP.TimeMode != "coarse" {
-		t.Fatalf("effective cgroup paths were not propagated: %+v", diagnostics)
-	}
-}
-
-func TestEBPFDiagnosticsPreservesSelfBypassPath(t *testing.T) {
-	reclaimLastAt := time.Unix(123, 0)
-	diagnostics := diagnosticsForAPI(EBPFDiagnostics{
-
-		SelfBypass: adapter.EBPFSelfBypassDiagnostics{
-			Decision:         "cgroup_tgid",
-			Producer:         "userspace_control",
-			Visibility:       "cookie_hash",
-			Cleanup:          "userspace_unregister",
-			Attachment:       "bpf_link",
-			Reclaim:          "proc_fd_reclaim",
-			FallbackReason:   "socket_release_unavailable",
-			ReclaimAttempts:  3,
-			ReclaimedSockets: 2,
-			ReclaimFailures:  1,
-			ReclaimLastAt:    &reclaimLastAt,
-			StorageFailures:  4,
-			CookieFallbacks:  5,
-		},
-	})
-	if diagnostics.SelfBypass.Decision != "cgroup_tgid" ||
-		diagnostics.SelfBypass.Producer != "userspace_control" ||
-		diagnostics.SelfBypass.Visibility != "cookie_hash" ||
-		diagnostics.SelfBypass.Cleanup != "userspace_unregister" ||
-		diagnostics.SelfBypass.Attachment != "bpf_link" ||
-		diagnostics.SelfBypass.Reclaim != "proc_fd_reclaim" ||
-		diagnostics.SelfBypass.FallbackReason != "socket_release_unavailable" ||
-		diagnostics.SelfBypass.ReclaimAttempts != 3 ||
-		diagnostics.SelfBypass.ReclaimedSockets != 2 ||
-		diagnostics.SelfBypass.ReclaimFailures != 1 ||
-		diagnostics.SelfBypass.StorageFailures != 4 ||
-		diagnostics.SelfBypass.CookieFallbacks != 5 ||
-		diagnostics.SelfBypass.ReclaimLastAt == nil || !diagnostics.SelfBypass.ReclaimLastAt.Equal(reclaimLastAt) {
-		t.Fatalf("self-bypass diagnostics were not preserved: %+v", diagnostics)
-	}
-}
-
-func TestEBPFDiagnosticsPreservesUDPAdmissionCounters(t *testing.T) {
-	diagnostics := diagnosticsForAPI(EBPFDiagnostics{
-
-		UDP: adapter.EBPFUDPStatus{
-			NAT: UDPNATDiagnostics{
-				RedirectAdmissionFailures:    1,
-				UDPTokenAdmissionFailures:    2,
-				UDPTokenReverseFailures:      3,
-				UDPPeerAdmissionFailures:     4,
-				TCPPeerAdmissionFailures:     5,
-				UDPRecoveryAdmissionFailures: 6,
-			},
-		},
-	})
-	if diagnostics.UDP.NAT.RedirectAdmissionFailures != 1 ||
-		diagnostics.UDP.NAT.UDPTokenAdmissionFailures != 2 ||
-		diagnostics.UDP.NAT.UDPTokenReverseFailures != 3 ||
-		diagnostics.UDP.NAT.UDPPeerAdmissionFailures != 4 ||
-		diagnostics.UDP.NAT.TCPPeerAdmissionFailures != 5 ||
-		diagnostics.UDP.NAT.UDPRecoveryAdmissionFailures != 6 {
-		t.Fatalf("UDP admission counters were not preserved: %+v", diagnostics.UDP.NAT)
-	}
-}
-
-func TestEBPFDiagnosticsIncludesEffectiveTCState(t *testing.T) {
-	observedHealth := time.Unix(1700000000, 0)
-	observedReconcile := observedHealth.Add(time.Second)
-	diagnostics := diagnosticsForAPI(EBPFDiagnostics{
-		SchemaVersion: adapter.EBPFDiagnosticsSchemaVersion,
-		TC: adapter.EBPFTCStatus{
-			BackendMode:            "socket_assign",
-			ListenerLookupMode:     "sockmap",
-			AttachmentMode:         "tcx",
-			DeliveryInterface:      "sb-delivery0",
-			DeliveryInterfaceIndex: 42,
-			RoutingMark:            1 << 29,
-			RoutingTable:           2022,
-			RoutingPriority:        10000,
-			RoutingSlot:            2,
-			AttachmentCount:        2,
-			RetiredAttachmentCount: 1,
-			RetiredDeliveryCount:   1,
-			RequiresRebuild:        false,
-			HealthStatus:           "attached",
-			LastHealthCheckAt:      &observedHealth,
-			LastReconcileAt:        &observedReconcile,
-			NetworkGeneration:      3,
-		},
-	})
-	if diagnostics.SchemaVersion != adapter.EBPFDiagnosticsSchemaVersion || diagnostics.TC.BackendMode != "socket_assign" ||
-		diagnostics.TC.ListenerLookupMode != "sockmap" || diagnostics.TC.AttachmentMode != "tcx" ||
-		diagnostics.TC.DeliveryInterfaceIndex != 42 || diagnostics.TC.AttachmentCount != 2 ||
-		diagnostics.TC.NetworkGeneration != 3 || diagnostics.TC.RoutingSlot != 2 || diagnostics.TC.LastHealthCheckAt == nil ||
-		!diagnostics.TC.LastHealthCheckAt.Equal(observedHealth) || diagnostics.TC.LastReconcileAt == nil ||
-		!diagnostics.TC.LastReconcileAt.Equal(observedReconcile) {
-		t.Fatalf("effective TC state was not propagated: %+v", diagnostics)
-	}
-}
-
-func TestEBPFDiagnosticsSchemaVersionIncludesEffectiveRuntimeFields(t *testing.T) {
-	if adapter.EBPFDiagnosticsSchemaVersion != 31 {
-		t.Fatalf("schema version = %d, want 31 after diagnostics semantics update", adapter.EBPFDiagnosticsSchemaVersion)
-	}
-	diagnostics := diagnosticsForAPI(EBPFDiagnostics{
-		SchemaVersion: adapter.EBPFDiagnosticsSchemaVersion,
-		Local: adapter.EBPFPathDiagnostics{
-			CgroupAttachMode: "link_create",
-		},
-	})
-	if diagnostics.SchemaVersion != 31 {
-		t.Fatalf("diagnostics schema version = %d, want 31", diagnostics.SchemaVersion)
-	}
-}
-
 func TestCurrentIssueDoesNotReuseHistoricalWarning(t *testing.T) {
 	diagnostics := EBPFDiagnostics{
 		State: EBPFDiagnosticsStateNormal,
-		Recovery: adapter.EBPFRecoveryStatus{
+		Recovery: EBPFRecoveryStatus{
 			LastError: "previous network failure",
 		},
-		Local: adapter.EBPFPathDiagnostics{
+		Local: EBPFPathDiagnostics{
 			BypassRuleSet: scopedBypassRuleSetDiagnostics{Consistent: true},
 		},
-		Shared: adapter.EBPFPathDiagnostics{
+		Shared: EBPFPathDiagnostics{
 			BypassRuleSet: scopedBypassRuleSetDiagnostics{Consistent: true},
 		},
-		Policy: adapter.EBPFPolicyStatus{
+		Policy: EBPFPolicyStatus{
 			Epoch: EBPFPolicyEpochDiagnostics{Converged: true},
 		},
 	}
@@ -356,61 +192,6 @@ func TestDiagnosticsDoesNotReportCgroupAsWaitingForInterface(t *testing.T) {
 	}
 	if len(diagnostics.WaitingRoles) != 0 || len(diagnostics.WaitingInterfaces) != 0 {
 		t.Fatalf("cgroup diagnostics reported interface wait: roles=%v interfaces=%v", diagnostics.WaitingRoles, diagnostics.WaitingInterfaces)
-	}
-}
-
-func TestEBPFDiagnosticsExposePolicyEpochConvergence(t *testing.T) {
-	diagnostics := diagnosticsForAPI(EBPFDiagnostics{
-
-		Policy: adapter.EBPFPolicyStatus{
-			Epoch: EBPFPolicyEpochDiagnostics{
-				LocalConfirmed:  7,
-				LocalExpected:   8,
-				SharedConfirmed: 4,
-				SharedExpected:  4,
-				Converged:       false,
-			},
-		},
-	})
-	if diagnostics.Policy.Epoch.LocalConfirmed != 7 || diagnostics.Policy.Epoch.LocalExpected != 8 ||
-		diagnostics.Policy.Epoch.SharedConfirmed != 4 || diagnostics.Policy.Epoch.SharedExpected != 4 ||
-		diagnostics.Policy.Epoch.Converged {
-		t.Fatalf("policy epoch was not propagated: %+v", diagnostics.Policy.Epoch)
-	}
-}
-
-func TestKernelRuntimeForAPI(t *testing.T) {
-	observedAt := time.UnixMilli(1700000000123)
-	diagnostics := kernelRuntimeForAPI(observedAt, commonEBPF.RuntimeState{
-		Programs: []commonEBPF.RuntimeProgram{{
-			ID:       42,
-			Name:     "sb_share_ingress",
-			MapCount: 2,
-		}},
-		ProgramsError: errors.New("program enumeration denied"),
-		MapOccupancy: commonEBPF.MapOccupancyReport{
-			Status: "unknown",
-			Maps: []commonEBPF.MapOccupancy{{
-				ID: 9, Name: "sb_shared_flows", Category: "runtime", Type: "LRUHash", MaxEntries: 4096,
-				Entries: 3, Supported: true,
-				AllocationMode: "dynamic", OccupancyReason: "test_reason",
-				EntryBreakdown: []commonEBPF.MapEntryCount{{Kind: "policy_bypass", Entries: 3}},
-			}},
-			Error: "map enumeration incomplete",
-		},
-	})
-	if !diagnostics.ObservedAt.Equal(observedAt) || diagnostics.ProgramsError != "program enumeration denied" {
-		t.Fatalf("unexpected runtime metadata: %+v", diagnostics)
-	}
-	if len(diagnostics.Programs) != 1 || diagnostics.Programs[0].ID != 42 || diagnostics.Programs[0].MapCount != 2 {
-		t.Fatalf("unexpected programs: %+v", diagnostics.Programs)
-	}
-	if diagnostics.MapOccupancy.Status != "unknown" || diagnostics.MapOccupancy.Error != "map enumeration incomplete" ||
-		len(diagnostics.MapOccupancy.Maps) != 1 || diagnostics.MapOccupancy.Maps[0].Entries != 3 ||
-		diagnostics.MapOccupancy.Maps[0].Category != "runtime" ||
-		diagnostics.MapOccupancy.Maps[0].AllocationMode != "dynamic" || diagnostics.MapOccupancy.Maps[0].OccupancyReason != "test_reason" ||
-		len(diagnostics.MapOccupancy.Maps[0].EntryBreakdown) != 1 || diagnostics.MapOccupancy.Maps[0].EntryBreakdown[0].Entries != 3 {
-		t.Fatalf("unexpected map occupancy: %+v", diagnostics.MapOccupancy)
 	}
 }
 

@@ -2,17 +2,21 @@
 
 package ebpf
 
-import (
-	"time"
-
-	"github.com/sagernet/sing-box/adapter"
-)
+import "time"
 
 // EBPFAttachmentDiagnostics describes one place this inbound is actually
 // intercepting traffic right now: either a TC attachment on a network
 // interface, or (Mechanism == "cgroup") the cgroup local data plane, which
 // has no per-interface attachment of its own.
-type EBPFAttachmentDiagnostics = adapter.EBPFAttachmentDiagnostics
+type EBPFAttachmentDiagnostics struct {
+	InterfaceName  string `json:"interface_name"`
+	InterfaceIndex int    `json:"interface_index,omitempty"`
+	Role           string `json:"role"`
+	Framing        string `json:"framing"`
+	Mechanism      string `json:"mechanism"`
+	ICMPEchoReply  bool   `json:"icmp_echo_reply"`
+	Slot           int    `json:"slot"`
+}
 
 type ebpfAttachmentLogSummary struct {
 	Interface string `json:"interface"`
@@ -24,7 +28,7 @@ type ebpfAttachmentLogSummary struct {
 // below into the one value most operators actually want at a glance; the
 // individual fields remain available for anything more specific.
 const (
-	ebpfDiagnosticsAPICacheTTL = 500 * time.Millisecond
+	EBPFDiagnosticsSchemaVersion = 31
 
 	// EBPFDiagnosticsStateNormal is every configured data plane attached and
 	// no recovery outstanding.
@@ -49,21 +53,59 @@ const (
 
 // BypassRuleSetBackendState is one backend's own confirmed position in a
 // path-scoped bypass_rule_set policy version sequence.
-type BypassRuleSetBackendState = adapter.EBPFBypassRuleSetBackendState
+type EBPFBypassRuleSetBackendState struct {
+	Version uint64 `json:"version"`
+	Known   bool   `json:"known"`
+}
 
-type scopedBypassRuleSetDiagnostics = adapter.EBPFBypassRuleSetDiagnostics
+type BypassRuleSetBackendState = EBPFBypassRuleSetBackendState
+
+type EBPFBypassRuleSetDiagnostics struct {
+	Consistent            bool                                     `json:"consistent"`
+	Pending               bool                                     `json:"pending"`
+	PolicyVersion         uint64                                   `json:"policy_version"`
+	ExpectedPolicyVersion uint64                                   `json:"expected_policy_version"`
+	RetryCount            uint64                                   `json:"retry_count"`
+	BackendState          map[string]EBPFBypassRuleSetBackendState `json:"backend_state"`
+}
+
+type scopedBypassRuleSetDiagnostics = EBPFBypassRuleSetDiagnostics
 
 // EBPFPolicyEpochDiagnostics makes the two independently updated policy
 // scopes explicit. A single scalar generation would be misleading because a
 // local update can succeed while a shared update is still pending.
-type EBPFPolicyEpochDiagnostics = adapter.EBPFPolicyEpochDiagnostics
+type EBPFPolicyEpochDiagnostics struct {
+	LocalConfirmed  uint64 `json:"local_confirmed"`
+	LocalExpected   uint64 `json:"local_expected"`
+	SharedConfirmed uint64 `json:"shared_confirmed"`
+	SharedExpected  uint64 `json:"shared_expected"`
+	Converged       bool   `json:"converged"`
+}
 
 // UDPNATDiagnostics reports event-driven userspace UDP NAT state. Cache
 // insertion and capacity-eviction totals come from sing/freelru's existing
 // metrics and therefore restart when the cache is purged (for example after a
 // network change). The remaining counters are touched only on drops or
 // socket-release events, so collecting them adds no packet-path polling.
-type UDPNATDiagnostics = adapter.EBPFUDPNATDiagnostics
+type EBPFUDPNATDiagnostics struct {
+	ActiveSessions                 int    `json:"active_sessions"`
+	CreatedSessions                uint64 `json:"created_sessions"`
+	CapacityEvictions              uint64 `json:"capacity_evictions"`
+	QueueDrops                     uint64 `json:"queue_drops"`
+	SendBusyDrops                  uint64 `json:"send_busy_drops"`
+	SendTooLargeDrops              uint64 `json:"send_too_large_drops"`
+	SocketReleaseEvents            uint64 `json:"socket_release_events"`
+	SocketReleaseMatched           uint64 `json:"socket_release_matched"`
+	PendingReleaseCapacityRejected uint64 `json:"pending_release_capacity_rejected"`
+	RedirectAdmissionFailures      uint64 `json:"redirect_admission_failures,omitempty"`
+	UDPTokenAdmissionFailures      uint64 `json:"udp_token_admission_failures,omitempty"`
+	UDPTokenReverseFailures        uint64 `json:"udp_token_reverse_failures,omitempty"`
+	UDPPeerAdmissionFailures       uint64 `json:"udp_peer_admission_failures,omitempty"`
+	TCPPeerAdmissionFailures       uint64 `json:"tcp_peer_admission_failures,omitempty"`
+	UDPRecoveryAdmissionFailures   uint64 `json:"udp_recovery_admission_failures,omitempty"`
+}
+
+type UDPNATDiagnostics = EBPFUDPNATDiagnostics
 
 func addUDPNATDiagnostics(d *UDPNATDiagnostics, other UDPNATDiagnostics) {
 	d.ActiveSessions += other.ActiveSessions
@@ -89,4 +131,155 @@ func addUDPNATDiagnostics(d *UDPNATDiagnostics, other UDPNATDiagnostics) {
 // traffic right now" needs a running instance, not just kernel support, so
 // this is computed from live state (Inbound.Diagnostics), not probed from a
 // separate process.
-type EBPFDiagnostics adapter.EBPFRuntimeDiagnostics
+type EBPFUDPReplySocketDiagnostics struct {
+	Count            int64 `json:"count"`
+	Peak             int64 `json:"peak"`
+	Evicted          int64 `json:"evicted"`
+	CapacityRejected int64 `json:"capacity_rejected"`
+}
+
+type EBPFPathDiagnostics struct {
+	Enabled          bool                         `json:"enabled"`
+	DataPlane        string                       `json:"data_plane"`
+	CgroupAttachMode string                       `json:"cgroup_attach_mode"`
+	BypassRuleSet    EBPFBypassRuleSetDiagnostics `json:"bypass_rule_set"`
+}
+
+type EBPFSelfBypassFallbackAttempt struct {
+	Candidate string `json:"candidate"`
+	Stage     string `json:"stage"`
+	Reason    string `json:"reason"`
+	Detail    string `json:"detail,omitempty"`
+}
+
+type EBPFSelfBypassDiagnostics struct {
+	Decision         string                          `json:"decision"`
+	Producer         string                          `json:"producer"`
+	Visibility       string                          `json:"visibility"`
+	Cleanup          string                          `json:"cleanup"`
+	Reclaim          string                          `json:"reclaim"`
+	Attachment       string                          `json:"attachment"`
+	FallbackReason   string                          `json:"fallback_reason"`
+	ReclaimAttempts  uint64                          `json:"reclaim_attempts"`
+	ReclaimedSockets uint64                          `json:"reclaimed_sockets"`
+	ReclaimFailures  uint64                          `json:"reclaim_failures"`
+	ReclaimLastAt    *time.Time                      `json:"reclaim_last_at"`
+	StorageFailures  uint64                          `json:"storage_failures"`
+	CookieFallbacks  uint64                          `json:"cookie_fallbacks"`
+	FallbackAttempts []EBPFSelfBypassFallbackAttempt `json:"fallback_attempts"`
+}
+
+type EBPFUDPStatus struct {
+	CleanupMode           string                        `json:"cleanup_mode"`
+	UserspaceCleanupMode  string                        `json:"userspace_cleanup_mode"`
+	StorageMode           string                        `json:"storage_mode"`
+	TimeMode              string                        `json:"time_mode"`
+	State                 string                        `json:"state"`
+	RecoveryMode          string                        `json:"recovery_mode"`
+	MapPressure           string                        `json:"map_pressure"`
+	NetworkGeneration     uint32                        `json:"network_generation"`
+	ReleaseObserver       bool                          `json:"release_observer"`
+	ReleaseFallbackReason string                        `json:"release_fallback_reason"`
+	ReleaseProgram        string                        `json:"release_program"`
+	SessionCount          int                           `json:"session_count"`
+	NAT                   EBPFUDPNATDiagnostics         `json:"nat"`
+	ReplySockets          EBPFUDPReplySocketDiagnostics `json:"reply_sockets"`
+}
+
+type EBPFTCReturnStatus struct {
+	Entries     uint64 `json:"entries"`
+	SampledPeak uint64 `json:"sampled_peak"`
+	Capacity    uint64 `json:"capacity"`
+	Scanned     uint64 `json:"scanned"`
+	Removed     uint64 `json:"removed"`
+	UsageKnown  bool   `json:"usage_known"`
+}
+
+type EBPFTCAssignmentStatus struct {
+	SampledPeak uint64     `json:"sampled_peak"`
+	UsageKnown  bool       `json:"usage_known"`
+	FailureMap  string     `json:"failure_map"`
+	Scanned     uint64     `json:"scanned"`
+	Removed     uint64     `json:"removed"`
+	Missing     uint64     `json:"missing"`
+	Superseded  uint64     `json:"superseded"`
+	InFlight    uint64     `json:"in_flight"`
+	Complete    bool       `json:"complete"`
+	Entries     uint64     `json:"entries"`
+	Capacity    uint64     `json:"capacity"`
+	Pressure    bool       `json:"pressure"`
+	Runs        uint64     `json:"runs"`
+	Partial     uint64     `json:"partial"`
+	Failure     string     `json:"failure"`
+	LastAt      *time.Time `json:"last_at"`
+	PartialAt   *time.Time `json:"partial_at"`
+}
+
+type EBPFTCStatus struct {
+	BackendMode            string                 `json:"backend_mode"`
+	ListenerLookupMode     string                 `json:"listener_lookup_mode"`
+	AttachmentMode         string                 `json:"attachment_mode"`
+	DeliveryInterface      string                 `json:"delivery_interface"`
+	NetworkNamespace       string                 `json:"network_namespace"`
+	DeliveryInterfaceIndex int                    `json:"delivery_interface_index"`
+	RoutingMark            uint32                 `json:"routing_mark"`
+	RoutingTable           int                    `json:"routing_table"`
+	RoutingPriority        int                    `json:"routing_priority"`
+	RoutingSlot            int                    `json:"routing_slot"`
+	AttachmentCount        int                    `json:"attachment_count"`
+	RetiredAttachmentCount int                    `json:"retired_attachment_count"`
+	RetiredDeliveryCount   int                    `json:"retired_delivery_count"`
+	RequiresRebuild        bool                   `json:"requires_rebuild"`
+	HealthStatus           string                 `json:"health_status"`
+	LastHealthCheckAt      *time.Time             `json:"last_health_check_at"`
+	LastReconcileAt        *time.Time             `json:"last_reconcile_at"`
+	NetworkGeneration      uint64                 `json:"network_generation"`
+	Returns                EBPFTCReturnStatus     `json:"returns"`
+	Assignment             EBPFTCAssignmentStatus `json:"assignment"`
+}
+
+type EBPFRecoveryStatus struct {
+	CgroupRingbufDrops    uint64     `json:"cgroup_ringbuf_drops"`
+	CgroupQueueOverflows  uint64     `json:"cgroup_queue_overflows"`
+	CgroupQueueOverflowAt *time.Time `json:"cgroup_queue_overflow_at"`
+	LastError             string     `json:"last_error"`
+	CurrentIssue          string     `json:"current_issue"`
+	LastErrorAt           *time.Time `json:"last_error_at"`
+	LastRecoveryAt        *time.Time `json:"last_recovery_at"`
+	Pending               bool       `json:"pending"`
+	Unrecoverable         bool       `json:"unrecoverable"`
+	NextRetryAt           *time.Time `json:"next_retry_at"`
+}
+
+type EBPFPolicyStatus struct {
+	Epoch EBPFPolicyEpochDiagnostics `json:"epoch"`
+}
+
+type EBPFCounterSample struct {
+	InstanceID string    `json:"instance_id"`
+	Source     string    `json:"source"`
+	Available  bool      `json:"available"`
+	ObservedAt time.Time `json:"observed_at"`
+	Error      string    `json:"error,omitempty"`
+}
+
+type EBPFDiagnostics struct {
+	InstanceID        string                      `json:"instance_id"`
+	CounterSamples    []EBPFCounterSample         `json:"counter_samples"`
+	SchemaVersion     int                         `json:"schema_version"`
+	ObservedAt        time.Time                   `json:"observed_at"`
+	Tag               string                      `json:"tag"`
+	State             string                      `json:"state"`
+	FakeIPICMPReply   bool                        `json:"fakeip_icmp_reply"`
+	WaitingRoles      []string                    `json:"waiting_roles"`
+	WaitingInterfaces []string                    `json:"waiting_interfaces"`
+	Attachments       []EBPFAttachmentDiagnostics `json:"attachments"`
+	Counters          EBPFCounters                `json:"counters"`
+	Local             EBPFPathDiagnostics         `json:"local"`
+	Shared            EBPFPathDiagnostics         `json:"shared"`
+	SelfBypass        EBPFSelfBypassDiagnostics   `json:"self_bypass"`
+	TC                EBPFTCStatus                `json:"tc"`
+	UDP               EBPFUDPStatus               `json:"udp"`
+	Recovery          EBPFRecoveryStatus          `json:"recovery"`
+	Policy            EBPFPolicyStatus            `json:"policy"`
+}

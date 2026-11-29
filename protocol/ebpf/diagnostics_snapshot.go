@@ -8,8 +8,6 @@ import (
 	"sort"
 	"time"
 
-	"github.com/sagernet/sing-box/adapter"
-
 	commonEBPF "github.com/CHIZI-0618/sing-ebpf"
 )
 
@@ -58,11 +56,11 @@ func (i *Inbound) diagnosticsLocked() EBPFDiagnostics {
 	runtime := i.runtimeSnapshotLocked()
 	diagnostics := EBPFDiagnostics{
 		InstanceID:      i.diagnosticsInstanceID,
-		SchemaVersion:   adapter.EBPFDiagnosticsSchemaVersion,
+		SchemaVersion:   EBPFDiagnosticsSchemaVersion,
 		ObservedAt:      time.Now(),
 		Tag:             i.Tag(),
-		Local:           adapter.EBPFPathDiagnostics{Enabled: i.dataPlanes.localEnabled()},
-		Shared:          adapter.EBPFPathDiagnostics{Enabled: i.dataPlanes.sharedEnabled()},
+		Local:           EBPFPathDiagnostics{Enabled: i.dataPlanes.localEnabled()},
+		Shared:          EBPFPathDiagnostics{Enabled: i.dataPlanes.sharedEnabled()},
 		FakeIPICMPReply: i.fakeIPICMPReply,
 	}
 	if i.dataPlanes.localEnabled() {
@@ -76,9 +74,9 @@ func (i *Inbound) diagnosticsLocked() EBPFDiagnostics {
 			diagnostics.SelfBypass.Attachment = selfBypass.AttachmentBackend
 			diagnostics.SelfBypass.Reclaim = selfBypass.ReclaimBackend
 			diagnostics.SelfBypass.FallbackReason = selfBypass.FallbackReason
-			diagnostics.SelfBypass.FallbackAttempts = make([]adapter.EBPFSelfBypassFallbackAttempt, 0, len(selfBypass.FallbackAttempts))
+			diagnostics.SelfBypass.FallbackAttempts = make([]EBPFSelfBypassFallbackAttempt, 0, len(selfBypass.FallbackAttempts))
 			for _, attempt := range selfBypass.FallbackAttempts {
-				diagnostics.SelfBypass.FallbackAttempts = append(diagnostics.SelfBypass.FallbackAttempts, adapter.EBPFSelfBypassFallbackAttempt{
+				diagnostics.SelfBypass.FallbackAttempts = append(diagnostics.SelfBypass.FallbackAttempts, EBPFSelfBypassFallbackAttempt{
 					Candidate: attempt.Candidate,
 					Stage:     attempt.Stage,
 					Reason:    attempt.Reason,
@@ -457,7 +455,7 @@ func (i *Inbound) recordCounterSample(d *EBPFDiagnostics, source string, owner a
 		identity = counterSourceIdentity{owner: owner, instanceID: rand.Text()}
 		i.diagnosticsCounterSources[source] = identity
 	}
-	sample := adapter.EBPFCounterSample{InstanceID: identity.instanceID, Source: source, Available: err == nil, ObservedAt: time.Now()}
+	sample := EBPFCounterSample{InstanceID: identity.instanceID, Source: source, Available: err == nil, ObservedAt: time.Now()}
 	if err != nil {
 		sample.Error = err.Error()
 	}
