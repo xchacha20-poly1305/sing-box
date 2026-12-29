@@ -149,6 +149,102 @@ Supported: AnyTLS, HTTP, Hysteria2, mixed, shadowsocks, socks, trojan, TUIC, Jui
 }
 ```
 
+## ShadowQUIC
+
+Build with `with_quic,with_utls`. Put the inbound on the server and the outbound on the client. Replace the example addresses and credentials. The outbound JLS `iv` matches the inbound `username`, which is also available to `auth_user` route rules.
+
+```json
+{
+  "inbounds": [
+    {
+      "type": "shadowquic",
+      "listen": "::",
+      "listen_port": 443,
+      "tls": {
+        "enabled": true,
+        "server_name": "example.org",
+        "jls": {
+          "enabled": true,
+          "users": [{ "username": "alice", "password": "replace-me" }],
+          "fallback": {
+            "server": "127.0.0.1",
+            "server_port": 8443,
+            "rate_limit": 8000000,
+            "idle_timeout": "1m"
+          }
+        }
+      },
+      "fec": { "rx": {} }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "shadowquic",
+      "server": "192.0.2.1",
+      "server_port": 443,
+      "tls": {
+        "enabled": true,
+        "server_name": "example.org",
+        "jls": { "enabled": true, "iv": "alice", "password": "replace-me" }
+      },
+      "hop_interval": "30s",
+      "hop_interval_jitter": "5s",
+      "fec": { "tx": { "adaptive": true, "n": 20, "k": 16 } }
+    }
+  ]
+}
+```
+
+- The server generates a self-signed certificate by default. To supply a certificate and key, use inline PEM in `certificate` and `key` or set `certificate_path` and `key_path`. On the client, `certificate` or `certificate_path` adds trusted CA certificates.
+- Omit `tls.jls.fallback` to disable forwarding. For a UDP fallback upstream, `rate_limit` is in bits per second per direction (zero means unlimited) and `idle_timeout` defaults to 60 seconds. Standard dial fields are supported.
+- `hop_interval` changes the client's local UDP port. Jitter adds a random delay up to `hop_interval_jitter`.
+- `fec.tx` and `fec.rx` control local sending and receiving independently. Omit a direction to disable it. An empty object negotiates defaults. Set `n` and `k` together (1 ≤ k < n ≤ 255), or use `redundancy` as a repair fraction with optional `n`. With `initial`, configure matching dimensions on both peers. `adaptive` allows reducing redundancy. `flush_timeout` takes whole milliseconds, e.g. `"10ms"`.
+- Both ends support `enable_mtu_black_hole_detection` and `mtu_black_hole_threshold`.
+
+## SunnyQUIC
+
+Build with `with_quic`. Use standard TLS with a certificate valid for the client’s `server_name`. Place the inbound and outbound on separate hosts. The inbound accepts `auth_timeout` and uses `username` for `auth_user` route rules.
+
+```json
+{
+  "inbounds": [
+    {
+      "type": "sunnyquic",
+      "listen": "::",
+      "listen_port": 443,
+      "users": [{ "username": "alice", "password": "replace-me" }],
+      "max_paths": 2,
+      "tls": {
+        "enabled": true,
+        "certificate_path": "cert.pem",
+        "key_path": "key.pem"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "sunnyquic",
+      "server": "192.0.2.1",
+      "server_port": 443,
+      "username": "alice",
+      "password": "replace-me",
+      "tls": { "enabled": true, "server_name": "example.org" },
+      "max_paths": 2,
+      "extra_paths": [{ "server": "192.0.2.2", "server_port": 443 }]
+    }
+  ]
+}
+```
+
+`max_paths` counts the primary path and supports up to 16 paths. The client infers the count from `extra_paths` when unset. Each extra path must reach the same server instance. It inherits the main address, port and dial settings unless overridden. Use `bind_interface`, `inet4_bind_address` or `inet6_bind_address` to select a local path.
+
+### Options shared by ShadowQUIC and SunnyQUIC
+
+- Both protocols default to ALPN `h3`. Outbounds use UDP datagrams by default. Set `udp_over_stream` to true for stream transport. Inbounds accept both modes and support `udp_timeout`.
+- `congestion_control` accepts `bbr` (default), `cubic`, `new_reno` (also `new-reno`) and `brutal`. With `brutal`, an optional `brutal` object configures `bandwidth` (bit/s), `min_window` (bytes), `cwnd_gain`, `min_ack_rate`, `min_sample_count` and `ack_compensate`.
+- Enable `zero_rtt_handshake` on both ends to allow early data on resumed connections. Early data may be replayed.
+- Both ends accept `idle_timeout`, `keep_alive_period`, `stream_receive_window`, `connection_receive_window`, `max_concurrent_streams`, `initial_packet_size`, `min_packet_size`, `disable_path_mtu_discovery` and `udp_gso`.
+
 ## Juicity
 
 Powered by [dyhkwong/sing-juicity](https://github.com/dyhkwong/sing-juicity).

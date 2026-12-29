@@ -57,7 +57,9 @@ const (
 	TypeCloudflareOriginCA = "cloudflare-origin-ca"
 	TypeTrustTunnel        = "trusttunnel"
 
-	TypeJuicity = "juicity"
+	TypeShadowQUIC = "shadowquic"
+	TypeSunnyQUIC  = "sunnyquic"
+	TypeJuicity    = "juicity"
 )
 
 const (
@@ -150,6 +152,10 @@ func ProxyDisplayName(proxyType string) string {
 		return "NetBird"
 	case TypeCloudflared:
 		return "Cloudflared"
+	case TypeShadowQUIC:
+		return "ShadowQUIC"
+	case TypeSunnyQUIC:
+		return "SunnyQUIC"
 	case TypeJuicity:
 		return "Juicity"
 	case TypeTrustTunnel:

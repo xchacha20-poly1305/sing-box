@@ -12,6 +12,8 @@ import (
 	"github.com/sagernet/sing-box/protocol/hysteria2"
 	"github.com/sagernet/sing-box/protocol/juicity"
 	_ "github.com/sagernet/sing-box/protocol/naive/quic"
+	"github.com/sagernet/sing-box/protocol/shadowquic"
+	"github.com/sagernet/sing-box/protocol/sunnyquic"
 	"github.com/sagernet/sing-box/protocol/tuic"
 	_ "github.com/sagernet/sing-box/transport/v2rayquic"
 )
@@ -22,6 +24,8 @@ func registerQUICInbounds(registry *inbound.Registry) {
 	hysteria2.RegisterInbound(registry)
 
 	juicity.RegisterInbound(registry)
+	shadowquic.RegisterInbound(registry)
+	sunnyquic.RegisterInbound(registry)
 }
 
 func registerQUICOutbounds(registry *outbound.Registry) {
@@ -30,6 +34,8 @@ func registerQUICOutbounds(registry *outbound.Registry) {
 	hysteria2.RegisterOutbound(registry)
 
 	juicity.RegisterOutbound(registry)
+	shadowquic.RegisterOutbound(registry)
+	sunnyquic.RegisterOutbound(registry)
 }
 
 func registerQUICTransports(registry *dns.TransportRegistry) {

@@ -85,7 +85,7 @@ require github.com/cilium/ebpf v0.22.1-0.20261119135504-862b60f0fc93 // indirect
 
 replace (
 	github.com/CHIZI-0618/sing-ebpf => github.com/reF1nd/sing-ebpf v0.1.0-beta.8.0.20261231122039-75aefa12ddb2
-	github.com/sagernet/quic-go => github.com/reF1nd/quic-go v0.66.0-sing-box-mod.1.0.20261228161541-4e55da0e7a3b
+	github.com/sagernet/quic-go => github.com/xchacha20-poly1305/quic-go-jls v0.66.0-sing-box-mod.1.0.20261229123636-e593c13277ea
 	github.com/sagernet/sing => github.com/reF1nd/sing v0.9.7-0.20261231142237-9d01da4053f0
 	github.com/sagernet/sing-anytls => github.com/reF1nd/sing-anytls v0.0.0-20270101065324-a2fbfa7cadea
 	github.com/sagernet/sing-quic => github.com/reF1nd/sing-quic v0.7.2-0.20261231121520-0f687fb30886
@@ -178,6 +178,7 @@ require (
 	github.com/u-root/uio v0.0.0-20240224005618-d2acac8f3701 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	github.com/xchacha20-poly1305/sing-easyconnect v0.1.1-0.20261222111618-76e8e8acb6c1
+	github.com/xchacha20-poly1305/sing-shadowquic v0.0.0-20261229075922-a78008435547
 	github.com/youmark/pkcs8 v0.0.0-20240726163527-a2c0da244d78 // indirect
 	github.com/zeebo/blake3 v0.2.4 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
