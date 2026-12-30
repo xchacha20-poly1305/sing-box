@@ -25571,6 +25571,9 @@
               }
             }
           ]
+        },
+        "hybrid": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

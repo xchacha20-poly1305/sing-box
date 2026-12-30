@@ -42,6 +42,8 @@ type WireGuardPeer struct {
 	AllowedIPs                  LegacyListable[netip.Prefix] `json:"allowed_ips,omitempty"`
 	PersistentKeepaliveInterval uint16                       `json:"persistent_keepalive_interval,omitempty"`
 	Reserved                    []uint8                      `json:"reserved,omitempty"`
+
+	Hybrid bool `json:"hybrid,omitempty"`
 }
 
 // badjson removes empty arrays. Preserve the distinction between

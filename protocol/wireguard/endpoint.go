@@ -223,6 +223,8 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 			options: wireguard.PeerOptions{
 				AllowedIPs:          rawPeer.AllowedIPs,
 				PersistentKeepalive: time.Duration(rawPeer.PersistentKeepaliveInterval) * time.Second,
+
+				Hybrid: rawPeer.Hybrid,
 			},
 			address: M.ParseSocksaddrHostPort(rawPeer.Address, rawPeer.Port),
 		}
