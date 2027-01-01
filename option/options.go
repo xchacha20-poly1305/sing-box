@@ -6,9 +6,11 @@ import (
 	"reflect"
 
 	"github.com/sagernet/sing-box/schema"
+	"github.com/sagernet/sing/common/byteformats"
 	E "github.com/sagernet/sing/common/exceptions"
 	F "github.com/sagernet/sing/common/format"
 	"github.com/sagernet/sing/common/json"
+	"github.com/sagernet/sing/common/json/badoption"
 )
 
 type _Options struct {
@@ -68,11 +70,19 @@ func (o *Options) SetComments(comments *json.CommentSet) {
 }
 
 type LogOptions struct {
-	Disabled     bool   `json:"disabled,omitempty"`
-	Level        string `json:"level,omitempty" enum:"trace,debug,info,warn,warning,error,fatal,panic"`
-	Output       string `json:"output,omitempty"`
-	Timestamp    bool   `json:"timestamp,omitempty"`
-	DisableColor bool   `json:"disable_color,omitempty"`
+	Disabled     bool                `json:"disabled,omitempty"`
+	Level        string              `json:"level,omitempty" enum:"trace,debug,info,warn,warning,error,fatal,panic"`
+	Output       string              `json:"output,omitempty"`
+	Timestamp    bool                `json:"timestamp,omitempty"`
+	DisableColor bool                `json:"disable_color,omitempty"`
+	Rotation     *LogRotationOptions `json:"rotation,omitempty"`
+}
+
+type LogRotationOptions struct {
+	MaxSize    *byteformats.MemoryBytes `json:"max_size,omitempty"`
+	MaxBackups int                      `json:"max_backups,omitempty"`
+	MaxAge     badoption.Duration       `json:"max_age,omitempty"`
+	Compress   bool                     `json:"compress,omitempty"`
 }
 
 type StubOptions struct{}

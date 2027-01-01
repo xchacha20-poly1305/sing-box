@@ -28,6 +28,7 @@ func New(options Options) (Factory, error) {
 
 	var logWriter io.Writer
 	var logFilePath string
+	var rotation *rotationConfig
 
 	switch logOptions.Output {
 	case "":
@@ -42,6 +43,11 @@ func New(options Options) (Factory, error) {
 	default:
 		logWriter = io.Discard
 		logFilePath = logOptions.Output
+		var err error
+		rotation, err = parseRotationConfig(logOptions.Rotation)
+		if err != nil {
+			return nil, err
+		}
 	}
 	logFormatter := Formatter{
 		BaseTime:         options.BaseTime,
@@ -50,11 +56,12 @@ func New(options Options) (Factory, error) {
 		FullTimestamp:    logOptions.Timestamp,
 		TimestampFormat:  "-0700 2006-01-02 15:04:05",
 	}
-	factory := NewDefaultFactory(
+	factory := newDefaultFactory(
 		options.Context,
 		logFormatter,
 		logWriter,
 		logFilePath,
+		rotation,
 		options.PlatformWriter,
 		options.Observable,
 	)

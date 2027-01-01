@@ -21,8 +21,9 @@ type defaultFactory struct {
 	formatter         Formatter
 	platformFormatter Formatter
 	writer            io.Writer
-	file              *os.File
+	fileCloser        io.Closer
 	filePath          string
+	rotation          *rotationConfig
 	platformWriters   atomic.Pointer[[]PlatformWriter]
 	needConsole       bool
 	needObservable    bool
@@ -50,6 +51,18 @@ func NewDefaultFactory(
 	platformWriter PlatformWriter,
 	needObservable bool,
 ) ObservableFactory {
+	return newDefaultFactory(ctx, formatter, writer, filePath, nil, platformWriter, needObservable)
+}
+
+func newDefaultFactory(
+	ctx context.Context,
+	formatter Formatter,
+	writer io.Writer,
+	filePath string,
+	rotation *rotationConfig,
+	platformWriter PlatformWriter,
+	needObservable bool,
+) ObservableFactory {
 	factory := &defaultFactory{
 		ctx:       ctx,
 		formatter: formatter,
@@ -59,6 +72,7 @@ func NewDefaultFactory(
 		},
 		writer:         writer,
 		filePath:       filePath,
+		rotation:       rotation,
 		needConsole:    writer != io.Discard || filePath != "",
 		needObservable: needObservable,
 		level:          LevelTrace,
@@ -76,12 +90,22 @@ func NewDefaultFactory(
 func (f *defaultFactory) Start() error {
 	var err error
 	if f.filePath != "" {
-		logFile, openErr := filemanager.OpenFile(f.ctx, f.filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-		if openErr != nil {
-			err = openErr
+		if f.rotation != nil {
+			rotatingWriter, openErr := newRotatingFileWriter(f.ctx, f.filePath, f.rotation)
+			if openErr != nil {
+				err = openErr
+			} else {
+				f.writer = rotatingWriter
+				f.fileCloser = rotatingWriter
+			}
 		} else {
-			f.writer = logFile
-			f.file = logFile
+			logFile, openErr := filemanager.OpenFile(f.ctx, f.filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			if openErr != nil {
+				err = openErr
+			} else {
+				f.writer = logFile
+				f.fileCloser = logFile
+			}
 		}
 		f.needConsole = f.writer != io.Discard
 	}
@@ -104,7 +128,7 @@ func (f *defaultFactory) Close() error {
 	f.pendingEntries = nil
 	f.startAccess.Unlock()
 	return common.Close(
-		common.PtrOrNil(f.file),
+		f.fileCloser,
 		f.subscriber,
 	)
 }

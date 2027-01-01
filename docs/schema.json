@@ -13546,6 +13546,35 @@
         },
         "disable_color": {
           "type": "boolean"
+        },
+        "rotation": {
+          "$ref": "#/$defs/LogRotationOptions"
+        }
+      },
+      "additionalProperties": false
+    },
+    "LogRotationOptions": {
+      "type": "object",
+      "properties": {
+        "max_size": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "max_backups": {
+          "type": "integer"
+        },
+        "max_age": {
+          "$ref": "#/$defs/Duration"
+        },
+        "compress": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
